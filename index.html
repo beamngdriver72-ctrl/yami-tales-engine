@@ -3,122 +3,73 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YAMI TALES AI Animation Engine</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YAMI TALES Animation Engine</title>
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;background:#101018;color:#fff;
-  font-family:Arial,sans-serif;padding:20px
-}
-h1{color:#c7a7ff;font-size:25px}
-.panel{
-  background:#1d1d2b;padding:18px;
-  border-radius:14px;margin:15px 0
-}
-button{
-  background:#8d5cff;color:white;border:0;
-  border-radius:9px;padding:12px 18px;
-  font-weight:bold;margin:5px
-}
-input{width:100%;margin:12px 0}
-canvas{
-  width:100%;background:#090911;
-  border-radius:12px
-}
-small{color:#aaa}
+body{margin:0;padding:22px;background:#09090d;color:#eee;font-family:Arial}
+main{max-width:850px;margin:auto}
+h1{color:#e63946;letter-spacing:4px}
+.panel{background:#191922;border:1px solid #393943;border-radius:14px;padding:18px;margin:18px 0}
+button{background:#b51f35;color:white;border:0;border-radius:8px;padding:12px 20px;margin:6px}
+input,textarea{width:100%;padding:12px;margin:10px 0;background:#24242e;color:white;border:1px solid #555;border-radius:8px}
+canvas{width:100%;background:#080810;border-radius:12px}
 </style>
 </head>
 <body>
-
+<main>
 <h1>YAMI TALES</h1>
-<p>2D Japanese Horror Animation Engine</p>
-
-<div class="panel">
-  <h3>1. Upload AI Voice MP3</h3>
-  <input type="file" id="voice" accept="audio/mpeg,audio/mp3,audio/*">
-  <audio id="audio" controls style="width:100%"></audio>
-  <small id="voiceStatus">No voice uploaded</small>
-</div>
-
-<div class="panel">
-  <h3>2. Animation Preview</h3>
-  <canvas id="screen" width="720" height="405"></canvas>
-  <button onclick="startAnimation()">Start Animation</button>
-  <button onclick="stopAnimation()">Stop</button>
-</div>
-
-<div class="panel">
-  <h3>3. Story Input</h3>
-  <textarea id="story" rows="4" style="width:100%;background:#101018;color:white;padding:12px" placeholder="Enter your horror story..."></textarea>
-</div>
-
+<p>AI-powered 2D Japanese Horror Animation Engine</p>
+<section class="panel">
+<h2>01 — Upload Voice</h2>
+<input type="file" id="audioFile" accept="audio/*">
+<audio id="audio" controls style="width:100%"></audio>
+</section>
+<section class="panel">
+<h2>02 — Horror Story</h2>
+<textarea id="story" rows="4" placeholder="Enter your horror story..."></textarea>
+</section>
+<section class="panel">
+<h2>03 — Animation Preview</h2>
+<canvas id="scene" width="720" height="405"></canvas>
+<button onclick="start()">START ANIMATION</button>
+<button onclick="stop()">STOP</button>
+</section>
+</main>
 <script>
-const canvas=document.getElementById("screen");
-const ctx=canvas.getContext("2d");
-const audio=document.getElementById("audio");
-let running=false;
-let frame=0;
-
-document.getElementById("voice").addEventListener("change",e=>{
- const file=e.target.files[0];
- if(!file)return;
- audio.src=URL.createObjectURL(file);
- document.getElementById("voiceStatus").textContent=
- "Voice loaded: "+file.name;
-});
-
+const file=document.getElementById('audioFile');
+const audio=document.getElementById('audio');
+file.onchange=()=>{
+if(file.files[0])audio.src=URL.createObjectURL(file.files[0]);
+};
+const canvas=document.getElementById('scene');
+const ctx=canvas.getContext('2d');
+let running=false,frame=0;
 function draw(){
- frame++;
- ctx.clearRect(0,0,720,405);
-
- ctx.fillStyle="#171321";
- ctx.fillRect(0,0,720,405);
-
- ctx.fillStyle="#353047";
- ctx.fillRect(0,310,720,95);
-
- // Moon
- ctx.fillStyle="#d8c9ff";
- ctx.beginPath();
- ctx.arc(570,90,42,0,Math.PI*2);
- ctx.fill();
-
- // Character shadow
- ctx.fillStyle="#000";
- ctx.beginPath();
- ctx.ellipse(360,330,90,15,0,0,Math.PI*2);
- ctx.fill();
-
- // 2D character
- let bounce=Math.sin(frame*0.06)*5;
- ctx.fillStyle="#171717";
- ctx.beginPath();
- ctx.arc(360,205+bounce,65,0,Math.PI*2);
- ctx.fill();
-
- ctx.fillStyle="#e8d9ff";
- ctx.beginPath();
- ctx.arc(338,195+bounce,8,0,Math.PI*2);
- ctx.arc(382,195+bounce,8,0,Math.PI*2);
- ctx.fill();
-
- ctx.fillStyle="#8d5cff";
- ctx.fillRect(335,250+bounce,50,75);
-
- if(running)requestAnimationFrame(draw);
+ctx.fillStyle='#080810';
+ctx.fillRect(0,0,720,405);
+ctx.fillStyle='#25202e';
+ctx.fillRect(0,280,720,125);
+ctx.fillStyle='#17121f';
+ctx.fillRect(280,90,160,190);
+ctx.fillStyle='#e63946';
+ctx.beginPath();
+ctx.arc(360,170,48,0,Math.PI*2);
+ctx.fill();
+ctx.fillStyle='black';
+ctx.beginPath();
+ctx.arc(345,160,6,0,Math.PI*2);
+ctx.arc(375,160,6,0,Math.PI*2);
+ctx.fill();
+ctx.fillStyle='#aaa';
+ctx.font='20px Arial';
+ctx.fillText('YAMI TALES HORROR PREVIEW',20,35);
+frame++;
+if(running)requestAnimationFrame(draw);
 }
-
-function startAnimation(){
- if(running)return;
- running=true;
- draw();
-}
-function stopAnimation(){running=false;}
-
+function start(){if(!running){running=true;draw();}}
+function stop(){running=false;}
 draw();
 </script>
-
 </body>
 </html>
-
