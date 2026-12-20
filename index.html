@@ -7,175 +7,196 @@
 <title>YAMI TALES</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:20px;background:#090910;color:#eee;font-family:Arial}
+body{margin:0;padding:18px;background:#090910;color:#eee;font-family:Arial}
 main{max-width:850px;margin:auto}
 h1{color:#e63946;letter-spacing:4px}
-.panel{background:#191922;border:1px solid #393943;border-radius:14px;padding:18px;margin:18px 0}
-button{background:#b51f35;color:white;border:0;border-radius:8px;padding:12px 20px;margin:6px}
+.panel{background:#191922;border:1px solid #393943;border-radius:14px;padding:16px;margin:16px 0}
+button{background:#b51f35;color:white;border:0;border-radius:8px;padding:12px;margin:5px}
 input,textarea{width:100%;padding:12px;margin:10px 0;background:#24242e;color:white;border:1px solid #555;border-radius:8px}
-canvas{width:100%;height:auto;background:#080810;border-radius:12px}
+canvas{width:100%;height:auto;background:#080810;border-radius:10px}
+small{color:#aaa}
 </style>
 </head>
 <body>
 <main>
 <h1>YAMI TALES</h1>
-<p>AI-powered 2D Japanese Horror Animation Engine</p>
+<p>AI-Powered 2D Japanese Horror Animation Engine</p>
+
 <section class="panel">
-<h2>01 — Voice Upload</h2>
-<input type="file" id="file" accept="audio/*">
+<h2>01 — Character Import</h2>
+<label>Upload Character Image (PNG / JPG)</label>
+<input id="characterFile" type="file" accept="image/png,image/jpeg,image/webp">
+<p id="characterStatus">No character uploaded</p>
+<img id="characterPreview" style="display:none;width:130px;max-height:180px;object-fit:contain">
+<label>Character Size</label>
+<input id="size" type="range" min="80" max="350" value="230">
+<label>Horizontal Position</label>
+<input id="position" type="range" min="0" max="720" value="360">
+</section>
+
+<section class="panel">
+<h2>02 — Voice Upload</h2>
+<input type="file" id="audioFile" accept="audio/*">
 <audio id="audio" controls style="width:100%"></audio>
 </section>
+
 <section class="panel">
-<h2>02 — Story</h2>
-<textarea rows="4" placeholder="Enter your horror story..."></textarea>
+<h2>03 — Horror Story</h2>
+<textarea rows="4" placeholder="Enter your Japanese horror story..."></textarea>
 </section>
+
 <section class="panel">
-<h2>03 — Japanese Horror Character</h2>
+<h2>04 — Animation Preview</h2>
 <canvas id="scene" width="720" height="405"></canvas>
+<p id="status">Ready</p>
 <button onclick="start()">START ANIMATION</button>
 <button onclick="stop()">STOP</button>
-<p id="status">Ready</p>
 </section>
 </main>
-<script>
-const c=document.getElementById('scene');
-const x=c.getContext('2d');
-const audio=document.getElementById('audio');
-let running=false,frame=0,level=0,analyser=null,data=null,ac=null;
 
-document.getElementById('file').onchange=e=>{
-if(e.target.files[0])audio.src=URL.createObjectURL(e.target.files[0]);
+<script>
+const canvas=document.getElementById('scene');
+const ctx=canvas.getContext('2d');
+const audio=document.getElementById('audio');
+const characterPreview=document.getElementById('characterPreview');
+
+let character=null;
+let running=false;
+let frame=0;
+let level=0;
+let analyser=null;
+let data=null;
+let audioContext=null;
+
+document.getElementById('characterFile').onchange=e=>{
+const file=e.target.files[0];
+if(!file)return;
+
+const url=URL.createObjectURL(file);
+const img=new Image();
+
+img.onload=()=>{
+character=img;
+characterPreview.src=url;
+characterPreview.style.display='block';
+document.getElementById('characterStatus').textContent=
+'Character loaded: '+file.name;
+draw();
 };
 
-function character(){
-x.save();
-let bob=Math.sin(frame/12)*3;
+img.onerror=()=>{
+document.getElementById('characterStatus').textContent='Image loading failed';
+URL.revokeObjectURL(url);
+};
 
-// hair behind head
-x.fillStyle='#08080d';
-x.beginPath();
-x.ellipse(360,153,86,105,0,0,Math.PI*2);
-x.fill();
+img.src=url;
+};
 
-// body
-x.fillStyle='#20202b';
-x.beginPath();
-x.moveTo(290,245);x.lineTo(430,245);
-x.lineTo(465,405);x.lineTo(255,405);
-x.closePath();x.fill();
+document.getElementById('audioFile').onchange=e=>{
+const file=e.target.files[0];
+if(file)audio.src=URL.createObjectURL(file);
+};
 
-// neck
-x.fillStyle='#d4a38d';
-x.fillRect(340,225+bob,40,42);
+function background(){
+ctx.fillStyle='#080914';
+ctx.fillRect(0,0,720,405);
 
-// face
-x.fillStyle='#e8c1ad';
-x.beginPath();
-x.ellipse(360,165+bob,68,88,0,0,Math.PI*2);
-x.fill();
+ctx.fillStyle='#181321';
+ctx.fillRect(0,280,720,125);
 
-// hair cap
-x.fillStyle='#09090e';
-x.beginPath();
-x.moveTo(292,150);x.quadraticCurveTo(285,65,360,65);
-x.quadraticCurveTo(438,65,430,150);
-x.lineTo(410,125);x.lineTo(385,155);
-x.lineTo(370,125);x.lineTo(345,157);
-x.lineTo(325,125);x.lineTo(300,170);
-x.closePath();x.fill();
+ctx.fillStyle='#27202d';
+ctx.fillRect(35,130,130,275);
 
-// eyes
-x.fillStyle='#fff';
-x.beginPath();
-x.ellipse(335,165+bob,15,9,0,0,Math.PI*2);
-x.ellipse(385,165+bob,15,9,0,0,Math.PI*2);
-x.fill();
-x.fillStyle='#171018';
-x.beginPath();
-x.arc(337,165+bob,6,0,Math.PI*2);
-x.arc(387,165+bob,6,0,Math.PI*2);
-x.fill();
+ctx.fillStyle='#a91d35';
+ctx.beginPath();
+ctx.arc(585,75,35,0,Math.PI*2);
+ctx.fill();
 
-// nose
-x.strokeStyle='#a77769';x.lineWidth=2;
-x.beginPath();x.moveTo(360,174+bob);x.lineTo(355,190+bob);x.stroke();
+ctx.fillStyle='#aaa';
+ctx.font='18px Arial';
+ctx.fillText('YAMI TALES — JAPANESE HORROR',20,30);
+}
 
-// mouth
-x.fillStyle='#510d19';
-x.beginPath();
-x.ellipse(360,207+bob,9,3+level*22,0,0,Math.PI*2);
-x.fill();
+function drawCharacter(){
+if(!character)return;
 
-// horror shadows
-x.fillStyle='rgba(0,0,0,.35)';
-x.fillRect(290,245+bob,140,12);
+const size=Number(document.getElementById('size').value);
+const center=Number(document.getElementById('position').value);
+const bob=running?Math.sin(frame/10)*3:0;
 
-x.restore();
+const ratio=character.width/character.height;
+const w=Math.min(size,size*ratio);
+const h=w/ratio;
+
+ctx.drawImage(
+character,
+center-w/2,
+405-h+bob,
+w,
+h
+);
 }
 
 function draw(){
-x.fillStyle='#090914';
-x.fillRect(0,0,720,405);
+background();
+drawCharacter();
+}
 
-// moon
-x.fillStyle='#b7a8a0';
-x.beginPath();x.arc(590,75,38,0,Math.PI*2);x.fill();
-
-// haunted house
-x.fillStyle='#16131e';
-x.fillRect(35,180,155,225);
-x.fillStyle='#a31e32';
-x.fillRect(90,250,35,65);
-
-// character
-character();
-
-x.fillStyle='#eee';
-x.font='20px Arial';
-x.fillText('YAMI TALES — JAPANESE HORROR',20,35);
-
-if(running)requestAnimationFrame(draw);
+async function setupAudio(){
+if(!audioContext){
+audioContext=new(window.AudioContext||window.webkitAudioContext)();
+const source=audioContext.createMediaElementSource(audio);
+analyser=audioContext.createAnalyser();
+analyser.fftSize=256;
+source.connect(analyser);
+analyser.connect(audioContext.destination);
+data=new Uint8Array(analyser.frequencyBinCount);
+}
+if(audioContext.state==='suspended')await audioContext.resume();
 }
 
 async function start(){
 if(running)return;
 running=true;
 document.getElementById('status').textContent='Animation Running';
+
 if(audio.src){
 try{
-if(!ac){
-ac=new(window.AudioContext||window.webkitAudioContext)();
-let source=ac.createMediaElementSource(audio);
-analyser=ac.createAnalyser();
-analyser.fftSize=256;
-source.connect(analyser);
-analyser.connect(ac.destination);
-data=new Uint8Array(analyser.frequencyBinCount);
+await setupAudio();
+await audio.play();
+}catch(e){
+document.getElementById('status').textContent='Animation Running — Audio not playing';
 }
-await ac.resume();
-audio.play().catch(()=>{});
-}catch(e){}
 }
 animate();
 }
 
 function animate(){
 if(!running)return;
+
 if(analyser&&data){
 analyser.getByteFrequencyData(data);
 let total=0;
 for(let v of data)total+=v;
-level=Math.min(1,total/data.length/130);
+level=total/data.length/255;
 }
+
 frame++;
 draw();
+
+requestAnimationFrame(animate);
 }
 
 function stop(){
 running=false;
 audio.pause();
 document.getElementById('status').textContent='Stopped';
+draw();
 }
+
+document.getElementById('size').oninput=draw;
+document.getElementById('position').oninput=draw;
+
 draw();
 </script>
 </body>
