@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YAMI TALES Animation Engine</title>
+<title>YAMI TALES</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:22px;background:#09090d;color:#eee;font-family:Arial}
@@ -30,8 +30,9 @@ canvas{width:100%;background:#080810;border-radius:12px}
 <textarea id="story" rows="4" placeholder="Enter your horror story..."></textarea>
 </section>
 <section class="panel">
-<h2>03 — Animation Preview</h2>
+<h2>03 — Audio Reactive Animation</h2>
 <canvas id="scene" width="720" height="405"></canvas>
+<p id="status">Status: Ready</p>
 <button onclick="start()">START ANIMATION</button>
 <button onclick="stop()">STOP</button>
 </section>
@@ -39,36 +40,86 @@ canvas{width:100%;background:#080810;border-radius:12px}
 <script>
 const file=document.getElementById('audioFile');
 const audio=document.getElementById('audio');
-file.onchange=()=>{
-if(file.files[0])audio.src=URL.createObjectURL(file.files[0]);
-};
 const canvas=document.getElementById('scene');
 const ctx=canvas.getContext('2d');
-let running=false,frame=0;
-function draw(){
-ctx.fillStyle='#080810';
-ctx.fillRect(0,0,720,405);
-ctx.fillStyle='#25202e';
-ctx.fillRect(0,280,720,125);
-ctx.fillStyle='#17121f';
-ctx.fillRect(280,90,160,190);
-ctx.fillStyle='#e63946';
-ctx.beginPath();
-ctx.arc(360,170,48,0,Math.PI*2);
-ctx.fill();
-ctx.fillStyle='black';
-ctx.beginPath();
-ctx.arc(345,160,6,0,Math.PI*2);
-ctx.arc(375,160,6,0,Math.PI*2);
-ctx.fill();
-ctx.fillStyle='#aaa';
-ctx.font='20px Arial';
-ctx.fillText('YAMI TALES HORROR PREVIEW',20,35);
-frame++;
-if(running)requestAnimationFrame(draw);
+const statusText=document.getElementById('status');
+let audioContext,analyser,data;
+let running=false,frame=0,level=0;
+
+file.onchange=()=>{
+ if(file.files[0]){
+ audio.src=URL.createObjectURL(file.files[0]);
+ statusText.textContent='Status: Audio Loaded';
+ }
+};
+
+async function setupAudio(){
+ if(!audioContext){
+ audioContext=new(window.AudioContext||window.webkitAudioContext)();
+ const source=audioContext.createMediaElementSource(audio);
+ analyser=audioContext.createAnalyser();
+ analyser.fftSize=256;
+ source.connect(analyser);
+ analyser.connect(audioContext.destination);
+ data=new Uint8Array(analyser.frequencyBinCount);
+ }
+ if(audioContext.state==='suspended')await audioContext.resume();
 }
-function start(){if(!running){running=true;draw();}}
-function stop(){running=false;}
+
+function start(){
+ if(running)return;
+ running=true;
+ statusText.textContent='Status: Animation Running';
+ audio.play().catch(()=>{});
+ setupAudio().then(()=>draw()).catch(e=>{
+ statusText.textContent='Audio analysis unavailable';
+ draw();
+ });
+}
+
+function stop(){
+ running=false;
+ audio.pause();
+ statusText.textContent='Status: Stopped';
+}
+
+function draw(){
+ if(!running)return;
+ if(analyser&&data){
+ analyser.getByteFrequencyData(data);
+ let total=0;
+ for(let i=0;i<data.length;i++)total+=data[i];
+ level=total/data.length/255;
+ }else{
+ level=0;
+ }
+ frame++;
+ ctx.fillStyle='#080810';
+ ctx.fillRect(0,0,720,405);
+ ctx.fillStyle='#211a2b';
+ ctx.fillRect(0,290,720,115);
+ ctx.fillStyle='#17121f';
+ ctx.fillRect(280,95,160,195);
+ ctx.fillStyle='#b51f35';
+ ctx.beginPath();
+ ctx.arc(360,165,48,0,Math.PI*2);
+ ctx.fill();
+ ctx.fillStyle='#050509';
+ ctx.beginPath();
+ ctx.arc(345,155,6,0,Math.PI*2);
+ ctx.arc(375,155,6,0,Math.PI*2);
+ ctx.fill();
+ ctx.fillStyle='#080810';
+ ctx.beginPath();
+ ctx.ellipse(360,190,9,3+level*35,0,0,Math.PI*2);
+ ctx.fill();
+ ctx.fillStyle='#fff';
+ ctx.font='20px Arial';
+ ctx.fillText('YAMI TALES — AUDIO LIP SYNC',20,35);
+ ctx.fillStyle='#e63946';
+ ctx.fillRect(20,55,Math.max(2,level*250),8);
+ requestAnimationFrame(draw);
+}
 draw();
 </script>
 </body>
