@@ -3,200 +3,222 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>YAMI TALES</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YAMI TALES Rig Editor</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:18px;background:#090910;color:#eee;font-family:Arial}
-main{max-width:850px;margin:auto}
-h1{color:#e63946;letter-spacing:4px}
-.panel{background:#191922;border:1px solid #393943;border-radius:14px;padding:16px;margin:16px 0}
-button{background:#b51f35;color:white;border:0;border-radius:8px;padding:12px;margin:5px}
-input,textarea{width:100%;padding:12px;margin:10px 0;background:#24242e;color:white;border:1px solid #555;border-radius:8px}
-canvas{width:100%;height:auto;background:#080810;border-radius:10px}
+body{margin:0;background:#101018;color:#eee;font-family:Arial;padding:16px}
+h1{color:#d8b4fe;font-size:25px}
+.panel{background:#1d1d2b;padding:14px;border-radius:12px;margin:12px 0}
+label{display:block;margin:12px 0 5px}
+input,button{width:100%;margin:5px 0}
+input[type=range]{accent-color:#c084fc}
+input[type=file]{font-size:12px}
+button{padding:12px;background:#7c3aed;color:white;border:0;border-radius:8px}
+canvas{width:100%;background:#080810;border-radius:12px}
 small{color:#aaa}
 </style>
 </head>
 <body>
-<main>
 <h1>YAMI TALES</h1>
-<p>AI-Powered 2D Japanese Horror Animation Engine</p>
+<p>2D Character Rig Editor v1</p>
 
-<section class="panel">
-<h2>01 — Character Import</h2>
-<label>Upload Character Image (PNG / JPG)</label>
-<input id="characterFile" type="file" accept="image/png,image/jpeg,image/webp">
-<p id="characterStatus">No character uploaded</p>
-<img id="characterPreview" style="display:none;width:130px;max-height:180px;object-fit:contain">
-<label>Character Size</label>
-<input id="size" type="range" min="80" max="350" value="230">
+<div class="panel">
+<h3>Character Parts</h3>
+<div id="uploads"></div>
+</div>
+
+<div class="panel">
+<h3>Selected Part Controls</h3>
+<select id="partSelect" style="width:100%;padding:10px">
+<option value="head">Head</option>
+<option value="body">Body</option>
+<option value="leftArm">Left Arm</option>
+<option value="rightArm">Right Arm</option>
+<option value="leftLeg">Left Leg</option>
+<option value="rightLeg">Right Leg</option>
+<option value="eyes">Eyes</option>
+</select>
 <label>Horizontal Position</label>
-<input id="position" type="range" min="0" max="720" value="360">
-</section>
+<input id="x" type="range" min="-300" max="300" value="0">
+<label>Vertical Position</label>
+<input id="y" type="range" min="-300" max="300" value="0">
+<label>Size</label>
+<input id="scale" type="range" min="10" max="250" value="100">
+<label>Rotation</label>
+<input id="rotation" type="range" min="-180" max="180" value="0">
+</div>
 
-<section class="panel">
-<h2>02 — Voice Upload</h2>
+<div class="panel">
+<h3>Animation Preview</h3>
+<canvas id="canvas" width="600" height="800"></canvas>
+<button id="start">START ANIMATION</button>
+<button id="stop">STOP ANIMATION</button>
+</div>
+
+<div class="panel">
+<h3>Voice / MP3</h3>
 <input type="file" id="audioFile" accept="audio/*">
 <audio id="audio" controls style="width:100%"></audio>
-</section>
-
-<section class="panel">
-<h2>03 — Horror Story</h2>
-<textarea rows="4" placeholder="Enter your Japanese horror story..."></textarea>
-</section>
-
-<section class="panel">
-<h2>04 — Animation Preview</h2>
-<canvas id="scene" width="720" height="405"></canvas>
-<p id="status">Ready</p>
-<button onclick="start()">START ANIMATION</button>
-<button onclick="stop()">STOP</button>
-</section>
-</main>
+<small>Voice-reactive mouth movement preview</small>
+</div>
 
 <script>
-const canvas=document.getElementById('scene');
-const ctx=canvas.getContext('2d');
-const audio=document.getElementById('audio');
-const characterPreview=document.getElementById('characterPreview');
+const names={
+head:"Head",
+body:"Body",
+leftArm:"Left Arm",
+rightArm:"Right Arm",
+leftLeg:"Left Leg",
+rightLeg:"Right Leg",
+eyes:"Eyes"
+};
 
-let character=null;
-let running=false;
-let frame=0;
-let level=0;
-let analyser=null;
-let data=null;
-let audioContext=null;
+const parts={};
+Object.keys(names).forEach((key,i)=>{
+parts[key]={
+img:null,
+x:0,
+y:0,
+scale:1,
+rotation:0,
+baseX:300,
+baseY:[180,390,400,400,650,650,180][i]
+};
+});
 
-document.getElementById('characterFile').onchange=e=>{
+const uploads=document.getElementById("uploads");
+
+Object.keys(names).forEach(key=>{
+const label=document.createElement("label");
+label.textContent=names[key]+" PNG";
+const input=document.createElement("input");
+input.type="file";
+input.accept="image/png,image/webp,image/jpeg";
+input.onchange=e=>{
 const file=e.target.files[0];
 if(!file)return;
-
-const url=URL.createObjectURL(file);
 const img=new Image();
-
 img.onload=()=>{
-character=img;
-characterPreview.src=url;
-characterPreview.style.display='block';
-document.getElementById('characterStatus').textContent=
-'Character loaded: '+file.name;
+parts[key].img=img;
 draw();
 };
-
-img.onerror=()=>{
-document.getElementById('characterStatus').textContent='Image loading failed';
-URL.revokeObjectURL(url);
+img.src=URL.createObjectURL(file);
 };
+uploads.append(label,input);
+});
 
-img.src=url;
-};
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+const select=document.getElementById("partSelect");
 
-document.getElementById('audioFile').onchange=e=>{
-const file=e.target.files[0];
-if(file)audio.src=URL.createObjectURL(file);
-};
-
-function background(){
-ctx.fillStyle='#080914';
-ctx.fillRect(0,0,720,405);
-
-ctx.fillStyle='#181321';
-ctx.fillRect(0,280,720,125);
-
-ctx.fillStyle='#27202d';
-ctx.fillRect(35,130,130,275);
-
-ctx.fillStyle='#a91d35';
-ctx.beginPath();
-ctx.arc(585,75,35,0,Math.PI*2);
-ctx.fill();
-
-ctx.fillStyle='#aaa';
-ctx.font='18px Arial';
-ctx.fillText('YAMI TALES — JAPANESE HORROR',20,30);
+function updateControls(){
+const p=parts[select.value];
+document.getElementById("x").value=p.x;
+document.getElementById("y").value=p.y;
+document.getElementById("scale").value=p.scale*100;
+document.getElementById("rotation").value=p.rotation;
 }
 
-function drawCharacter(){
-if(!character)return;
+select.onchange=updateControls;
 
-const size=Number(document.getElementById('size').value);
-const center=Number(document.getElementById('position').value);
-const bob=running?Math.sin(frame/10)*3:0;
+["x","y","scale","rotation"].forEach(id=>{
+document.getElementById(id).oninput=e=>{
+const p=parts[select.value];
+if(id==="scale")p.scale=Number(e.target.value)/100;
+else p[id]=Number(e.target.value);
+draw();
+};
+});
 
-const ratio=character.width/character.height;
-const w=Math.min(size,size*ratio);
-const h=w/ratio;
-
-ctx.drawImage(
-character,
-center-w/2,
-405-h+bob,
-w,
-h
-);
-}
+let running=false;
+let frame=0;
+let mouthLevel=0;
 
 function draw(){
-background();
-drawCharacter();
+ctx.clearRect(0,0,600,800);
+ctx.fillStyle="#090912";
+ctx.fillRect(0,0,600,800);
+
+ctx.fillStyle="#28243b";
+ctx.beginPath();
+ctx.arc(300,170,100,0,Math.PI*2);
+ctx.fill();
+
+Object.keys(parts).forEach(key=>{
+const p=parts[key];
+if(!p.img)return;
+
+let bob=running && key==="body"?Math.sin(frame/12)*3:0;
+let swing=running && (key==="leftArm"||key==="rightArm")
+?Math.sin(frame/10)*0.08:0;
+
+ctx.save();
+ctx.translate(p.baseX+p.x,p.baseY+p.y+bob);
+ctx.rotate((p.rotation*Math.PI/180)+swing);
+const w=p.img.width*p.scale;
+const h=p.img.height*p.scale;
+ctx.drawImage(p.img,-w/2,-h/2,w,h);
+ctx.restore();
+});
+
+if(mouthLevel>0.08){
+ctx.fillStyle="#26040a";
+ctx.beginPath();
+ctx.ellipse(300,245,8,Math.min(18,mouthLevel*35),0,0,Math.PI*2);
+ctx.fill();
 }
 
-async function setupAudio(){
+if(running){
+frame++;
+requestAnimationFrame(draw);
+}
+}
+
+document.getElementById("start").onclick=()=>{
+running=true;
+draw();
+};
+
+document.getElementById("stop").onclick=()=>{
+running=false;
+draw();
+};
+
+const audio=document.getElementById("audio");
+let audioContext,analyser,source,data;
+
+document.getElementById("audioFile").onchange=e=>{
+const file=e.target.files[0];
+if(!file)return;
+audio.src=URL.createObjectURL(file);
+};
+
+audio.onplay=()=>{
 if(!audioContext){
-audioContext=new(window.AudioContext||window.webkitAudioContext)();
-const source=audioContext.createMediaElementSource(audio);
+audioContext=new AudioContext();
 analyser=audioContext.createAnalyser();
-analyser.fftSize=256;
+source=audioContext.createMediaElementSource(audio);
 source.connect(analyser);
 analyser.connect(audioContext.destination);
+analyser.fftSize=256;
 data=new Uint8Array(analyser.frequencyBinCount);
 }
-if(audioContext.state==='suspended')await audioContext.resume();
-}
+audioContext.resume();
+checkVoice();
+};
 
-async function start(){
-if(running)return;
-running=true;
-document.getElementById('status').textContent='Animation Running';
-
-if(audio.src){
-try{
-await setupAudio();
-await audio.play();
-}catch(e){
-document.getElementById('status').textContent='Animation Running — Audio not playing';
-}
-}
-animate();
-}
-
-function animate(){
-if(!running)return;
-
-if(analyser&&data){
+function checkVoice(){
+if(audio.paused)return;
 analyser.getByteFrequencyData(data);
-let total=0;
-for(let v of data)total+=v;
-level=total/data.length/255;
-}
-
-frame++;
+let sum=0;
+for(let i=0;i<data.length;i++)sum+=data[i];
+mouthLevel=(sum/data.length)/255;
 draw();
-
-requestAnimationFrame(animate);
+requestAnimationFrame(checkVoice);
 }
 
-function stop(){
-running=false;
-audio.pause();
-document.getElementById('status').textContent='Stopped';
-draw();
-}
-
-document.getElementById('size').oninput=draw;
-document.getElementById('position').oninput=draw;
-
+updateControls();
 draw();
 </script>
 </body>
